@@ -470,3 +470,14 @@ def graph(ctx: click.Context) -> None:
             click.echo(f"  * {pkg_key} ({info['resolved']})")
             for dep_name, dep_ver in info["dependencies"].items():
                 click.echo(f"      └─ {dep_name}: {dep_ver}")
+
+
+def deprecated_main() -> None:
+    """Entry point for the legacy ``fpm`` command: warn on stderr, then run ``fnpm``.
+
+    The distribution and primary command are ``fnpm`` so they do not collide with
+    the unrelated Fortran Package Manager that owns ``fpm`` on PyPI. Stdout is left
+    untouched so ``--json`` output stays machine-readable.
+    """
+    click.echo("warning: the 'fpm' command is deprecated; use 'fnpm' instead.", err=True)
+    cli()

@@ -1,5 +1,5 @@
 [project]
-name = "fpm"
+name = "fnpm"
 version = "0.1.0"
 description = "Funnel Package Manager for the FunnelScript marketing programming language"
 readme = "README.md"
@@ -15,7 +15,8 @@ dependencies = [
 ]
 
 [project.scripts]
-fpm = "fpm.cli:cli"
+fnpm = "fpm.cli:cli"
+fpm = "fpm.cli:deprecated_main"
 
 [build-system]
 requires = ["hatchling"]

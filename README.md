@@ -37,6 +37,8 @@ The official package manager, lockfile resolver, and registry client for the **F
 ## 1. Quickstart
 
 ### Installation
+> **Naming:** the PyPI distribution and the primary command are `fnpm`, so they do not collide with the unrelated Fortran Package Manager (`fpm` on PyPI). The Python module is still `fpm`, and the legacy `fpm` command remains as a deprecated alias that prints a warning on stderr. Examples below use the legacy name and will be updated in a follow-up.
+
 `fpm` is managed via Python 3.11+ and `uv`:
 ```bash
 # In the fpm repository
