@@ -83,6 +83,7 @@ Add this exact snippet to the FunnelScript import resolver:
 import json
 from pathlib import Path
 
+
 def resolve_package_import(project_root: Path, import_spec: str) -> Path:
     map_file = project_root / ".fpm" / "resolution-map.json"
     if not map_file.exists():

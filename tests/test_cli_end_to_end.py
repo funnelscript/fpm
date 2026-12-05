@@ -34,10 +34,9 @@ def test_cli_init_and_pack(tmp_path: Path, monkeypatch):
     assert "Publish pre-flight passed" in res_pub.output
 
 
-def test_cli_consumer_flow_and_tamper_detection(tmp_path: Path, monkeypatch):
+def test_cli_consumer_flow_and_tamper_detection(tmp_path: Path, monkeypatch, built_mock_registry: Path):
     runner = CliRunner()
-    repo_root = Path(__file__).parent.parent
-    mock_registry = repo_root / "tests" / "fixtures" / "mock_registry"
+    mock_registry = built_mock_registry
 
     project_dir = tmp_path / "consumer_project"
     project_dir.mkdir()
