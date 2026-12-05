@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as distribution_version
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,23 @@ from fpm.store.fetcher import StaticRegistryProvider
 from fpm.store.packager import build_package_tarball, compute_file_sha256
 from fpm.validator.compiler_hook import run_compiler_check
 from fpm.validator.package_check import run_preflight_audit
+
+LEGACY_ENGINE_VERSION = "0.4.0"
+
+
+def detect_engine_version() -> str:
+    """Engine version used for package compatibility checks.
+
+    Precedence: the FUNNELSCRIPT_VERSION environment variable, then the installed
+    ``funnelscript`` distribution, then the legacy default (0.4.0) when neither exists.
+    """
+    override = os.environ.get("FUNNELSCRIPT_VERSION")
+    if override:
+        return override
+    try:
+        return distribution_version("funnelscript")
+    except PackageNotFoundError:
+        return LEGACY_ENGINE_VERSION
 
 
 def _print_output(data: dict[str, Any], as_json: bool, fallback_msg: str | None = None) -> None:
@@ -224,7 +243,7 @@ def _do_install(
     )
     cache = GlobalCache()
     provider = StaticRegistryProvider(reg_src, cache=cache)
-    current_engine = os.environ.get("FUNNELSCRIPT_VERSION", "0.4.0")
+    current_engine = detect_engine_version()
     resolver = DependencyResolver(provider, funnelscript_version=current_engine)
 
     try:
