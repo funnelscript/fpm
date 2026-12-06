@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as distribution_version
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +27,28 @@ from fpm.validator.compiler_hook import run_compiler_check
 from fpm.validator.package_check import run_preflight_audit
 
 
+def detect_distribution_version() -> str:
+    """Version of the installed package manager, whichever name it was published under.
+
+    The distribution was renamed from ``fpm`` to ``fnpm``; try the new name first so a
+    wheel installed under either name reports its real version, and fall back to a
+    literal when the package is only being used from a source checkout.
+    """
+    for dist_name in ("fnpm", "fpm"):
+        try:
+            return distribution_version(dist_name)
+        except PackageNotFoundError:
+            continue
+    return "unknown"
+
+
+def _print_version(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+    if not value or ctx.resilient_parsing:
+        return
+    click.echo(f"{ctx.info_name}, version {detect_distribution_version()}")
+    ctx.exit()
+
+
 def _print_output(data: dict[str, Any], as_json: bool, fallback_msg: str | None = None) -> None:
     if as_json:
         click.echo(json.dumps(data, indent=2))
@@ -34,6 +58,14 @@ def _print_output(data: dict[str, Any], as_json: bool, fallback_msg: str | None 
 
 @click.group()
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON output")
+@click.option(
+    "--version",
+    is_flag=True,
+    expose_value=False,
+    is_eager=True,
+    callback=_print_version,
+    help="Show the version and exit.",
+)
 @click.pass_context
 def cli(ctx: click.Context, as_json: bool) -> None:
     """Funnel Package Manager (fpm) - Package manager for FunnelScript."""
