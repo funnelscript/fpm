@@ -87,8 +87,12 @@ class StaticRegistryProvider(PackageProvider):
         tarball_url, integrity = self.get_package_tarball_info(package_name, version)
         local_tarball = self.fetch_tarball(tarball_url, integrity)
 
-        # Extract to temporary inspection location or cache
-        inspect_dir = self.cache.root / "inspect" / f"{package_name}@{version}"
+        # Extract to a content-addressed inspection location. Keying this by
+        # `name@version` let the first registry inspected win: a second registry
+        # (or a republished tarball) with the same name@version silently re-used
+        # the other package's manifest, so the resolution map could point at
+        # entry and module files the installed package does not contain.
+        inspect_dir = self.cache.root / "inspect" / integrity.replace("sha256-", "")
         if not (inspect_dir / "fpm.toml").exists():
             self.cache.extract_tarball(local_tarball, inspect_dir, expected_integrity=integrity)
 
