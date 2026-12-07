@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from fpm.errors import FetchError, PackageNotFoundError
+from fpm.errors import FetchError, PackageNotFoundError, RegistryNotConfiguredError
 from fpm.models.manifest import Manifest
 from fpm.models.registry import RegistryPackageIndex
 from fpm.resolver.graph import PackageProvider
@@ -20,12 +20,16 @@ class StaticRegistryProvider(PackageProvider):
 
     def __init__(
         self,
-        registry_url_or_path: str | Path,
+        registry_url_or_path: str | Path | None,
         cache: GlobalCache | None = None,
     ) -> None:
-        self.raw_source = str(registry_url_or_path)
-        self.is_local = not (self.raw_source.startswith("http://") or self.raw_source.startswith("https://"))
-        self.base_path = Path(registry_url_or_path).resolve() if self.is_local else None
+        # None means no registry was configured: every lookup then reports FPM-E303 rather
+        # than resolving against a built-in path.
+        self.raw_source = None if registry_url_or_path is None else str(registry_url_or_path)
+        self.is_local = self.raw_source is not None and not (
+            self.raw_source.startswith("http://") or self.raw_source.startswith("https://")
+        )
+        self.base_path = Path(self.raw_source).resolve() if self.is_local else None
         self.cache = cache or GlobalCache()
         self._indices: dict[str, RegistryPackageIndex] = {}
 
@@ -43,6 +47,8 @@ class StaticRegistryProvider(PackageProvider):
         return f"{self.raw_source.rstrip('/')}/{relative_or_absolute.lstrip('/')}"
 
     def load_package_index(self, package_name: str) -> RegistryPackageIndex:
+        if self.raw_source is None:
+            raise RegistryNotConfiguredError({"package": package_name})
         if package_name in self._indices:
             return self._indices[package_name]
 

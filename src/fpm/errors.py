@@ -105,6 +105,17 @@ class FetchError(FpmError):
         super().__init__("FPM-E302", f"Failed to fetch package archive: {message}", details)
 
 
+class RegistryNotConfiguredError(FpmError):
+    """No registry was supplied on the command line or in the environment."""
+
+    def __init__(self, details: dict[str, Any] | None = None) -> None:
+        super().__init__(
+            "FPM-E303",
+            "No package registry configured. Pass --registry <url-or-path> or set FPM_REGISTRY_URL.",
+            details,
+        )
+
+
 # Integrity & Lockfile Errors (FPM-E4xx)
 class IntegrityVerificationError(FpmError):
     def __init__(
