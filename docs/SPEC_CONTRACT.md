@@ -60,7 +60,7 @@ In early conceptual designs (`docs/fpm.md` in the core language repo), JSON mani
 
 ## 3. The Runtime Bridge: `.fpm/resolution-map.json`
 
-When `fpm install` runs in a FunnelScript project, it:
+When `fnpm install` runs in a FunnelScript project, it:
 1. Resolves all direct and transitive dependencies deterministically.
 2. Materializes or symlinks packages into `.fpm/packages/<scope>/<name>@<version>/`.
 3. Verifies SHA-256 integrity against `fpm.lock`.
@@ -98,7 +98,7 @@ from pathlib import Path
 def resolve_package_import(project_root: Path, import_spec: str) -> Path:
     map_path = project_root / ".fpm" / "resolution-map.json"
     if not map_path.exists():
-        raise FileNotFoundError("Missing .fpm/resolution-map.json. Run 'fpm install' first.")
+        raise FileNotFoundError("Missing .fpm/resolution-map.json. Run 'fnpm install' first.")
     res_map = json.loads(map_path.read_text(encoding="utf-8"))
     parts = import_spec.split("/", 2)  # e.g. "ecommerce/d2c_scale/treasury" or "ecommerce/d2c_scale"
     pkg_key = f"{parts[0]}/{parts[1]}" if len(parts) >= 2 else parts[0]

@@ -57,7 +57,7 @@ Using a standalone GitHub Pages repository for the public FunnelScript package r
 
 ---
 
-## 4. Packaging Format (`fpm pack`)
+## 4. Packaging Format (`fnpm pack`)
 
 Package tarballs are `.tar.gz` archives built with deterministic settings:
 - Entry filenames sorted in alphabetical order.
@@ -68,7 +68,7 @@ Package tarballs are `.tar.gz` archives built with deterministic settings:
 
 ---
 
-## 5. Publishing Validation (`fpm publish --dry-run`)
+## 5. Publishing Validation (`fnpm publish --dry-run`)
 
 Before a package can be accepted by the registry, `fpm` performs:
 1. Manifest validity check (`fpm.toml`).

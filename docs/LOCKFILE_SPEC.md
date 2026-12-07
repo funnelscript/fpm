@@ -5,7 +5,7 @@
 `fpm.lock` records the exact, deterministic dependency resolution graph for a FunnelScript project. It guarantees:
 1. **Byte-for-byte reproducibility**: The same resolution produces identical JSON output across operating systems (canonical key sorting, 2-space indentation, unix line endings `\n`).
 2. **Cryptographic integrity**: Every package is pinned with a SHA-256 digest (`integrity = "sha256-..."`).
-3. **Offline verification**: With a lockfile present, `fpm install --frozen` installs packages without network queries, and `fpm verify` audits installed files against recorded digests.
+3. **Offline verification**: With a lockfile present, `fnpm install --frozen` installs packages without network queries, and `fnpm verify` audits installed files against recorded digests.
 
 ---
 
@@ -54,4 +54,4 @@ To achieve byte-for-byte identical output:
 
 ## 4. Diagnostics & Error Codes
 - `FPM-E401`: Integrity verification failed (SHA-256 mismatch or file tampered).
-- `FPM-E402`: Frozen lockfile out of sync with `fpm.toml` (run `fpm install` without `--frozen` to update).
+- `FPM-E402`: Frozen lockfile out of sync with `fpm.toml` (run `fnpm install` without `--frozen` to update).

@@ -135,7 +135,7 @@ class FrozenLockfileOutOfSyncError(FpmError):
     def __init__(self, details: dict[str, Any] | None = None) -> None:
         msg = (
             "Lockfile 'fpm.lock' is out of sync with 'fpm.toml'. "
-            "Cannot install with --frozen. Run 'fpm install' to regenerate lockfile."
+            "Cannot install with --frozen. Run 'fnpm install' to regenerate lockfile."
         )
         super().__init__("FPM-E402", msg, details)
 

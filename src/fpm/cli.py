@@ -285,7 +285,7 @@ def verify(ctx: click.Context) -> None:
     cwd = Path.cwd()
     lockfile_path = cwd / "fpm.lock"
     if not lockfile_path.exists():
-        err = {"status": "error", "message": "Missing fpm.lock. Run 'fpm install' first."}
+        err = {"status": "error", "message": "Missing fpm.lock. Run 'fnpm install' first."}
         _print_output(err, as_json, "Error: Missing fpm.lock")
         sys.exit(1)
 
@@ -449,7 +449,7 @@ def graph(ctx: click.Context) -> None:
     cwd = Path.cwd()
     lockfile_path = cwd / "fpm.lock"
     if not lockfile_path.exists():
-        err = {"status": "error", "message": "Missing fpm.lock. Run 'fpm install' first."}
+        err = {"status": "error", "message": "Missing fpm.lock. Run 'fnpm install' first."}
         _print_output(err, as_json, "Error: Missing fpm.lock")
         sys.exit(1)
 
