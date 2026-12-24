@@ -252,6 +252,24 @@ def remove(ctx: click.Context, package_name: str, registry: str | None) -> None:
     _do_install(cwd, manifest, registry_url=registry, frozen=False, as_json=as_json)
 
 
+def _installed_tree_matches(pkg_install_dir: Path, entry: str, expected_integrity: str) -> bool:
+    """True when an installed package still hashes to the integrity recorded for it.
+
+    `verify` hashes the installed tree the same way, so a tree `verify` would reject is the
+    tree `install` has to replace.
+    """
+    if not (pkg_install_dir / entry).exists():
+        return False
+    probe = pkg_install_dir.parent.parent / "temp_install_probe.tar.gz"
+    try:
+        _, digest = build_package_tarball(pkg_install_dir, probe)
+    except Exception:
+        return False
+    finally:
+        probe.unlink(missing_ok=True)
+    return digest == expected_integrity
+
+
 @cli.command()
 @click.option("--frozen", is_flag=True, help="Enforce that lockfile is strictly up-to-date with manifest")
 @click.option("--registry", default=None, help="Registry endpoint or local directory")
@@ -341,7 +359,9 @@ def _do_install(
             # Path dependency: copy or reference
             pass
         else:
-            if not (dest_pkg / node.entry).exists():
+            # Re-install when the tree is missing or no longer matches its integrity: a
+            # corrupted package has to be repaired by `install`, not only reported by `verify`.
+            if not _installed_tree_matches(dest_pkg, node.entry, node.integrity):
                 provider.install_package(name, node.version, dest_pkg)
 
         locked_pkgs[f"{name}@{node.version}"] = LockedPackage(
