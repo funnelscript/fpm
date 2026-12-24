@@ -213,17 +213,18 @@ def add(
         pkg_name = package_spec
         version_req = "^0.1.0"
 
+    candidate = manifest.model_copy(deep=True)
     if path_dep:
-        manifest.dependencies[pkg_name] = PathDependency(path=path_dep)
+        candidate.dependencies[pkg_name] = PathDependency(path=path_dep)
     elif git_url:
-        manifest.dependencies[pkg_name] = GitDependency(git=git_url, rev=rev)
+        candidate.dependencies[pkg_name] = GitDependency(git=git_url, rev=rev)
     else:
-        manifest.dependencies[pkg_name] = version_req
+        candidate.dependencies[pkg_name] = version_req
 
-    manifest.save_to_file(manifest_file)
-
-    # Trigger install/resolve
-    _do_install(cwd, manifest, registry_url=registry, frozen=False, as_json=as_json)
+    # Resolve and install first, then write fpm.toml: a dependency that does not resolve must
+    # not be left in the manifest, where it makes every later command fail.
+    _do_install(cwd, candidate, registry_url=registry, frozen=False, as_json=as_json)
+    candidate.save_to_file(manifest_file)
 
 
 @cli.command()
