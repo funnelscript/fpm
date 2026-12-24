@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 from fpm.errors import (
@@ -46,9 +47,13 @@ class DependencyResolver:
         self.provider = provider
         self.funnelscript_version = funnelscript_version
 
-    def resolve(self, root_manifest: Manifest) -> dict[str, ResolvedNode]:
+    def resolve(self, root_manifest: Manifest, base_dir: Path | None = None) -> dict[str, ResolvedNode]:
         resolved: dict[str, ResolvedNode] = {}
         constraints_by_package: dict[str, dict[str, str]] = {}
+
+        # A relative path dependency in the root manifest is relative to the project root,
+        # which is the process working directory for every CLI command.
+        project_dir = Path(base_dir) if base_dir is not None else Path.cwd()
 
         # Detect cycles and build resolution plan using DFS
         active_stack: list[str] = [root_manifest.name]
@@ -58,6 +63,7 @@ class DependencyResolver:
             active_stack=active_stack,
             resolved=resolved,
             constraints_by_package=constraints_by_package,
+            base_dir=project_dir,
         )
 
         return resolved
@@ -69,6 +75,7 @@ class DependencyResolver:
         active_stack: list[str],
         resolved: dict[str, ResolvedNode],
         constraints_by_package: dict[str, dict[str, str]],
+        base_dir: Path,
     ) -> None:
         for pkg_name, dep_spec in sorted(dependencies.items()):
             # Cycle detection
@@ -85,9 +92,21 @@ class DependencyResolver:
             # Handle Path Dependency
             if isinstance(dep_spec, PathDependency) or (isinstance(dep_spec, dict) and "path" in dep_spec):
                 path_str = dep_spec.path if isinstance(dep_spec, PathDependency) else dep_spec["path"]
-                # Resolve via local manifest
-                node = self._resolve_path_dependency(pkg_name, path_str)
+                # Resolve via the local manifest, then resolve that package's own
+                # dependencies with its directory as the new base: a path inside a path
+                # package is relative to the package that declares it.
+                node, dep_manifest, dep_dir = self._resolve_path_dependency(pkg_name, path_str, base_dir)
                 resolved[pkg_name] = node
+                active_stack.append(pkg_name)
+                self._resolve_dependencies(
+                    parent_name=pkg_name,
+                    dependencies=dep_manifest.dependencies,
+                    active_stack=active_stack,
+                    resolved=resolved,
+                    constraints_by_package=constraints_by_package,
+                    base_dir=dep_dir,
+                )
+                active_stack.pop()
                 continue
 
             # Handle Registry / SemVer Dependency
@@ -144,6 +163,7 @@ class DependencyResolver:
                 active_stack=active_stack,
                 resolved=resolved,
                 constraints_by_package=constraints_by_package,
+                base_dir=base_dir,
             )
             active_stack.pop()
 
@@ -156,11 +176,10 @@ class DependencyResolver:
             return dep_spec.get("version", "*")
         return "*"
 
-    def _resolve_path_dependency(self, name: str, rel_path: str) -> ResolvedNode:
+    def _resolve_path_dependency(self, name: str, rel_path: str, base_dir: Path) -> tuple[ResolvedNode, Manifest, Path]:
         import hashlib
-        from pathlib import Path
 
-        p = Path(rel_path).resolve()
+        p = (base_dir / rel_path).resolve()
         manifest_file = p / "fpm.toml"
         if not manifest_file.exists():
             raise PackageNotFoundError(name, details={"path": str(p)})
@@ -173,7 +192,7 @@ class DependencyResolver:
             hasher.update(f.read_bytes())
         digest = f"sha256-{hasher.hexdigest()}"
 
-        return ResolvedNode(
+        node = ResolvedNode(
             name=name,
             version=m.version,
             resolved=f"file://{p.as_posix()}",
@@ -183,3 +202,4 @@ class DependencyResolver:
             modules=m.modules,
             local_dir=str(p),
         )
+        return node, m, p
