@@ -21,7 +21,7 @@ from fpm.errors import (
 from fpm.models.lockfile import LockedPackage, Lockfile
 from fpm.models.manifest import GitDependency, Manifest, PackageMetadata, PathDependency
 from fpm.resolver.bridge import write_resolution_map
-from fpm.resolver.graph import DependencyResolver
+from fpm.resolver.graph import DependencyResolver, ResolvedNode
 from fpm.store.cache import GlobalCache
 from fpm.store.fetcher import StaticRegistryProvider
 from fpm.store.packager import build_package_tarball, compute_file_sha256
@@ -291,6 +291,7 @@ def _do_install(
     lockfile_path = project_root / "fpm.lock"
     manifest_hash = manifest.compute_hash()
 
+    lockfile: Lockfile | None = None
     if frozen:
         if not lockfile_path.exists():
             raise FrozenLockfileOutOfSyncError({"reason": "Missing fpm.lock"})
@@ -329,6 +330,9 @@ def _do_install(
     except FpmError as err:
         _print_output(err.to_dict(), as_json, f"Error [{err.code}]: {err.message}")
         sys.exit(1)
+
+    if frozen and lockfile is not None:
+        _reject_lockfile_drift(lockfile, resolved_nodes, as_json)
 
     # Materialize packages into .fpm/packages/
     packages_dir = project_root / ".fpm" / "packages"
@@ -372,6 +376,37 @@ def _do_install(
         "resolution_map": str(map_file),
     }
     _print_output(res, as_json, f"Installed {len(resolved_nodes)} package(s). Generated {map_file.name}.")
+
+
+def _reject_lockfile_drift(
+    lockfile: Lockfile,
+    resolved_nodes: dict[str, ResolvedNode],
+    as_json: bool,
+) -> None:
+    """Fail a frozen install when the resolved graph no longer matches fpm.lock.
+
+    Comparing the manifest hash alone misses drift in the packages themselves: a path
+    dependency's files changing on disk leaves the manifest untouched but changes its
+    integrity, and a frozen install used to rewrite the lockfile and exit 0.
+    """
+    changed: list[str] = []
+    resolved_keys = {f"{name}@{node.version}" for name, node in resolved_nodes.items()}
+    for name, node in sorted(resolved_nodes.items()):
+        key = f"{name}@{node.version}"
+        locked = lockfile.packages.get(key)
+        if locked is None or locked.integrity != node.integrity or locked.resolved != node.resolved:
+            changed.append(key)
+    changed.extend(sorted(set(lockfile.packages) - resolved_keys))
+
+    if not changed:
+        return
+
+    err = FrozenLockfileOutOfSyncError({"changed_packages": changed})
+    _print_output(err.to_dict(), as_json, f"Error [{err.code}]: {err.message}")
+    if not as_json:
+        for key in changed:
+            print(f"  changed: {key}", file=sys.stderr)
+    sys.exit(1)
 
 
 @cli.command()
