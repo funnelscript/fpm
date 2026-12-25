@@ -292,16 +292,22 @@ def _do_install(
     manifest_hash = manifest.compute_hash()
 
     if frozen:
-        if not lockfile_path.exists():
-            raise FrozenLockfileOutOfSyncError({"reason": "Missing fpm.lock"})
-        lockfile = Lockfile.load_from_file(lockfile_path)
-        if lockfile.manifest_hash != manifest_hash:
-            raise FrozenLockfileOutOfSyncError(
-                {
-                    "lock_hash": lockfile.manifest_hash,
-                    "current_hash": manifest_hash,
-                }
-            )
+        # Reported here rather than left to escape: this check runs before the resolver's
+        # error handling, and a stale lockfile is a user mistake, not a crash.
+        try:
+            if not lockfile_path.exists():
+                raise FrozenLockfileOutOfSyncError({"reason": "Missing fpm.lock"})
+            lockfile = Lockfile.load_from_file(lockfile_path)
+            if lockfile.manifest_hash != manifest_hash:
+                raise FrozenLockfileOutOfSyncError(
+                    {
+                        "lock_hash": lockfile.manifest_hash,
+                        "current_hash": manifest_hash,
+                    }
+                )
+        except FpmError as err:
+            _print_output(err.to_dict(), as_json, f"Error [{err.code}]: {err.message}")
+            sys.exit(1)
 
     # Resolve registry. Only an explicit --registry or FPM_REGISTRY_URL counts: the old
     # fallback pointed at <project>/tests/fixtures/mock_registry, a path that only exists
