@@ -159,7 +159,7 @@ def init(ctx: click.Context, name: str, target_dir: str) -> None:
     readme_file = root / "README.md"
     if not readme_file.exists():
         readme_file.write_text(
-            f"# {name}\n\nFunnelScript package initialized with `fpm`.\n",
+            f"# {name}\n\nFunnelScript package initialized with `fnpm`.\n",
             encoding="utf-8",
         )
 
