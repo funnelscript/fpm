@@ -169,3 +169,24 @@ class MissingExportError(FpmError):
 class CompilerLintError(FpmError):
     def __init__(self, output: str, details: dict[str, Any] | None = None) -> None:
         super().__init__("FPM-E503", f"FunnelScript compiler check failed:\n{output}", details)
+
+
+# Fetcher & Registry Errors, continued (FPM-E304)
+class GitDependencyUnsupportedError(FpmError):
+    """A git dependency is declared, but the resolver cannot fetch git repositories yet."""
+
+    def __init__(
+        self,
+        package: str,
+        git_url: str,
+        rev: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        det = details or {}
+        det.update({"package": package, "git": git_url, "rev": rev})
+        rev_str = f" at rev '{rev}'" if rev else ""
+        msg = (
+            f"Git dependencies are not resolved yet: '{package}' points at {git_url}{rev_str}. "
+            "Use a registry version or a path dependency."
+        )
+        super().__init__("FPM-E304", msg, det)

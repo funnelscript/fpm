@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from fpm.errors import (
     CircularDependencyError,
     EngineIncompatibleError,
+    GitDependencyUnsupportedError,
     PackageNotFoundError,
     VersionConflictError,
 )
@@ -89,6 +90,14 @@ class DependencyResolver:
                 node = self._resolve_path_dependency(pkg_name, path_str)
                 resolved[pkg_name] = node
                 continue
+
+            # Handle Git Dependency: declared in the manifest and written by `fpm add --git`,
+            # but not resolvable yet. Say that instead of looking the name up in the registry
+            # and reporting a package that was never meant to be there.
+            if isinstance(dep_spec, GitDependency) or (isinstance(dep_spec, dict) and "git" in dep_spec):
+                git_url = dep_spec.git if isinstance(dep_spec, GitDependency) else dep_spec["git"]
+                rev = dep_spec.rev if isinstance(dep_spec, GitDependency) else dep_spec.get("rev")
+                raise GitDependencyUnsupportedError(pkg_name, git_url, rev)
 
             # Handle Registry / SemVer Dependency
             available_versions = self.provider.get_available_versions(pkg_name)
