@@ -46,14 +46,25 @@ def build_package_tarball(
     output_path = output_path.resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # The archive must never contain itself: packing into a directory inside the package
+    # would otherwise fold the previous build back in and change the digest on every run.
+    output_dir = output_path.parent
+
     # Collect and sort all files deterministically
     all_files: list[Path] = []
     for root, dirs, files in os.walk(package_dir):
-        dirs[:] = sorted([d for d in dirs if d not in EXCLUDED_PATTERNS and not d.startswith(".")])
+        root_path = Path(root)
+        dirs[:] = sorted(
+            d
+            for d in dirs
+            if d not in EXCLUDED_PATTERNS and not d.startswith(".") and (root_path / d).resolve() != output_dir
+        )
         for f in sorted(files):
             if f in EXCLUDED_PATTERNS or f.endswith(".pyc") or f.startswith("."):
                 continue
             p = Path(root) / f
+            if p.resolve() == output_path:
+                continue
             if filter_func and not filter_func(p):
                 continue
             all_files.append(p)
