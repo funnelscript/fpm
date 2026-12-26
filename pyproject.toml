@@ -1,6 +1,6 @@
 [project]
 name = "fnpm"
-version = "0.1.0"
+version = "0.2.0"
 description = "Funnel Package Manager for the FunnelScript marketing programming language"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -8,11 +8,27 @@ license = { text = "MIT" }
 authors = [
     { name = "FunnelScript Core Team", email = "core@funnelscript.org" },
 ]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Build Tools",
+]
+
 dependencies = [
     "pydantic>=2.7.0",
     "tomli-w>=1.0.0",
     "click>=8.1.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/funnelscript/fpm"
+Repository = "https://github.com/funnelscript/fpm"
+Issues = "https://github.com/funnelscript/fpm/issues"
 
 [project.scripts]
 fnpm = "fpm.cli:cli"

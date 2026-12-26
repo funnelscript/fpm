@@ -1,0 +1,101 @@
+name: Publish
+
+# Release path for the `fnpm` distribution. Publishing is OIDC trusted publishing:
+# PyPI verifies this workflow's identity, so no API token is stored in the repository.
+# The job only runs for a `v*` tag, and refuses to publish when the tag and
+# `pyproject.toml` disagree.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Check the tag matches the package version
+        # `uv run` guarantees a Python with `tomllib` (3.11+), unlike the runner's default.
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(uv run python -c "import pathlib,tomllib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")"
+          echo "tag=$tag pyproject=$version"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match pyproject version ${version}"
+            exit 1
+          fi
+
+      - name: Code Quality (ruff check)
+        run: uv run ruff check .
+
+      - name: Code Formatting (ruff format)
+        run: uv run ruff format --check .
+
+      - name: Run Test Suite (pytest + hypothesis)
+        run: uv run pytest -v
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/fnpm
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+      - name: Verify the release is live on PyPI
+        # `gh-action-pypi-publish` exiting 0 is not proof: PyPI can accept an
+        # upload and still not serve the release JSON immediately.
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for attempt in $(seq 1 30); do
+            if curl -sf https://pypi.org/pypi/fnpm/json \
+              | python3 -c "import json,sys;release=json.load(sys.stdin)['releases'];sys.exit(0 if release.get('${version}') else 1)"; then
+              echo "PyPI serves fnpm ${version}."
+              exit 0
+            fi
+            echo "attempt ${attempt}: PyPI does not serve ${version} yet; retrying"
+            sleep 10
+          done
+          echo "::error::PyPI never served fnpm ${version} after 5 minutes"
+          exit 1
